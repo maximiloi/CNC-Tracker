@@ -20,6 +20,7 @@
       <button class="tab" data-tab="tools">🔧 Мои фрезы</button>
       <button class="tab" data-tab="upload">📤 Учет запусков</button>
       <button class="tab" data-tab="warehouse">📦 Склад</button>
+      <button class="tab" data-tab="purchases">🛒 Закупки</button>
       <button class="tab" data-tab="settings">⚙️ Настройки</button>
     </nav>
 
@@ -201,6 +202,27 @@
           </select>
         </div>
         <div id="warehouse-list" class="warehouse-table-container"></div>
+      </div>
+    </div>
+
+    <!-- ==================== ЗАКУПКИ ==================== -->
+    <div id="purchases" class="tab-content">
+      <!-- Рекомендации по закупке -->
+      <div class="card">
+        <h2>🛒 Что пора заказать</h2>
+        <p style="color: #666; margin-bottom: 20px;">
+          Рекомендации на основе текущего износа фрез и остатков на складе.
+        </p>
+        <div id="purchase-recommendations"></div>
+      </div>
+
+      <!-- Прогноз окончания фрез -->
+      <div class="card">
+        <h2>📅 Когда закончатся активные фрезы</h2>
+        <p style="color: #666; margin-bottom: 20px;">
+          Прогноз рассчитан на основе среднего расхода за последние 14 дней.
+        </p>
+        <div id="forecast-list"></div>
       </div>
     </div>
 

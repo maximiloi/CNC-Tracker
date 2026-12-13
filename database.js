@@ -141,7 +141,14 @@ module.exports = {
     return db
       .prepare(
         `
-      SELECT * FROM tools ORDER BY status DESC, tool_type, start_date
+      SELECT * FROM tools 
+      ORDER BY 
+        CASE status 
+          WHEN 'active' THEN 1 
+          WHEN 'finished' THEN 2 
+          WHEN 'retired' THEN 3 
+        END,
+        tool_type, start_date DESC
     `,
       )
       .all();
@@ -194,6 +201,58 @@ module.exports = {
       WHERE id = ?
     `,
     ).run(now.split('T')[0], id);
+  },
+  // Пометить фрезу как "закончилась" (полный износ)
+  finishTool(id, reason = '') {
+    db.prepare(
+      `
+      UPDATE tools SET status = 'finished', 
+        notes = COALESCE(notes, '') || ' | Закончилась ' || date('now') || ': ' || ?
+      WHERE id = ?
+    `,
+    ).run(reason, id);
+  },
+
+  // Получить статистику износа для прогноза
+  getToolUsageStats(toolId, days = 14) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+    const cutoffStr = cutoff.toISOString();
+
+    const stats = db
+      .prepare(
+        `
+      SELECT 
+        COALESCE(SUM(total_meters_added), 0) as total_meters,
+        COUNT(DISTINCT DATE(run_date)) as active_days
+      FROM runs_log 
+      WHERE tool_ref_id = ? AND run_date > ?
+    `,
+      )
+      .get(toolId, cutoffStr);
+
+    return {
+      totalMeters: stats.total_meters,
+      activeDays: stats.active_days,
+      metersPerDay:
+        stats.active_days > 0 ? stats.total_meters / stats.active_days : 0,
+    };
+  },
+
+  // Получить историю запусков для аналитики
+  getRecentRuns(days = 14) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+
+    return db
+      .prepare(
+        `
+      SELECT * FROM runs_log 
+      WHERE run_date > ?
+      ORDER BY run_date DESC
+    `,
+      )
+      .all(cutoff.toISOString());
   },
 
   // === ЖУРНАЛ ЗАПУСКОВ ===

@@ -120,6 +120,12 @@ app.post('/api/tools/:id/reset', (req, res) => {
   res.json({ success: true });
 });
 
+// Пометить фрезу как "закончилась"
+app.post('/api/tools/:id/finish', (req, res) => {
+  db.finishTool(req.params.id, req.body.reason || 'Полный износ');
+  res.json({ success: true });
+});
+
 // ============================================
 // ЗАГРУЗКА .tap ФАЙЛОВ
 // ============================================
@@ -284,6 +290,140 @@ app.post('/api/limits', (req, res) => {
   const limitsPath = path.join(__dirname, 'limits.json');
   fs.writeFileSync(limitsPath, JSON.stringify(req.body, null, 2));
   res.json({ success: true });
+});
+
+// ============================================
+// ПРОГНОЗ ИЗНОСА И РЕКОМЕНДАЦИИ ПО ЗАКУПКЕ
+// ============================================
+
+app.get('/api/forecast', (req, res) => {
+  const limits = loadLimits();
+  const activeTools = db.getActiveTools();
+  const warehouseItems = db.getWarehouseItems();
+
+  const forecast = [];
+
+  // Прогноз для каждой активной фрезы
+  for (const tool of activeTools) {
+    const stats = db.getToolUsageStats(tool.id, 14);
+    const limit = limits[tool.tool_type] || 500;
+    const remaining = limit - tool.total_meters;
+
+    let daysLeft = null;
+    let finishDate = null;
+
+    if (stats.metersPerDay > 0 && remaining > 0) {
+      daysLeft = Math.floor(remaining / stats.metersPerDay);
+      const date = new Date();
+      date.setDate(date.getDate() + daysLeft);
+      finishDate = date.toISOString().split('T')[0];
+    } else if (remaining <= 0) {
+      daysLeft = 0;
+      finishDate = new Date().toISOString().split('T')[0];
+    }
+
+    forecast.push({
+      toolId: tool.id,
+      label: tool.label,
+      toolType: tool.tool_type,
+      currentMeters: tool.total_meters,
+      limit,
+      remaining,
+      percent: (tool.total_meters / limit) * 100,
+      metersPerDay: stats.metersPerDay,
+      daysLeft,
+      finishDate,
+      status:
+        remaining <= 0
+          ? 'critical'
+          : daysLeft !== null && daysLeft <= 3
+            ? 'warning'
+            : 'ok',
+    });
+  }
+
+  // Рекомендации по закупке
+  const purchaseRecommendations = [];
+  const toolTypes = [
+    ...new Set([
+      ...activeTools.map((t) => t.tool_type),
+      ...warehouseItems.map((w) => w.tool_type),
+    ]),
+  ];
+
+  for (const toolType of toolTypes) {
+    const typeTools = forecast.filter((t) => t.toolType === toolType);
+    const typeWarehouse = warehouseItems.filter(
+      (w) => w.tool_type === toolType,
+    );
+
+    const warehouseQty = typeWarehouse.reduce((sum, w) => sum + w.quantity, 0);
+    const minStock =
+      typeWarehouse.length > 0
+        ? Math.min(...typeWarehouse.map((w) => w.min_stock))
+        : 2;
+
+    // Когда закончится ближайшая фреза
+    const nearestFinish = typeTools
+      .filter((t) => t.daysLeft !== null)
+      .sort((a, b) => a.daysLeft - b.daysLeft)[0];
+
+    // Сколько активных фрез этого типа
+    const activeCount = typeTools.length;
+
+    // Определяем приоритет закупки
+    let priority = 'none';
+    let reason = '';
+
+    if (warehouseQty === 0 && activeCount > 0) {
+      priority = 'critical';
+      reason = 'Нет запаса на складе — при поломке нечем заменить!';
+    } else if (
+      warehouseQty < minStock &&
+      nearestFinish &&
+      nearestFinish.daysLeft <= 7
+    ) {
+      priority = 'urgent';
+      reason = `Мало на складе (${warehouseQty}), ближайшая фреза закончится через ${nearestFinish.daysLeft} дн.`;
+    } else if (warehouseQty < minStock) {
+      priority = 'soon';
+      reason = `Остаток ниже минимума (${warehouseQty}/${minStock})`;
+    } else if (
+      nearestFinish &&
+      nearestFinish.daysLeft <= 3 &&
+      warehouseQty < activeCount
+    ) {
+      priority = 'soon';
+      reason = `Фреза закончится через ${nearestFinish.daysLeft} дн., запаса может не хватить`;
+    }
+
+    if (priority !== 'none') {
+      // Берем первую позицию склада для ссылки (если есть)
+      const warehouseItem = typeWarehouse[0] || null;
+
+      purchaseRecommendations.push({
+        toolType,
+        typeName: warehouseItem ? warehouseItem.name : `Фрезы типа ${toolType}`,
+        article: warehouseItem ? warehouseItem.article : null,
+        url: warehouseItem ? warehouseItem.url : null,
+        price: warehouseItem ? warehouseItem.price : null,
+        warehouseQty,
+        minStock,
+        activeCount,
+        nearestFinish,
+        priority,
+        reason,
+      });
+    }
+  }
+
+  // Сортируем по приоритету
+  const priorityOrder = { critical: 0, urgent: 1, soon: 2 };
+  purchaseRecommendations.sort(
+    (a, b) => priorityOrder[a.priority] - priorityOrder[b.priority],
+  );
+
+  res.json({ forecast, purchaseRecommendations });
 });
 
 // ============================================

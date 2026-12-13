@@ -713,3 +713,151 @@ header h1 {
   background: #f3e5f5;
   color: #7b1fa2;
 }
+
+/* ============================================
+   СТАТУСЫ ФРЕЗ
+   ============================================ */
+
+.badge-finished {
+  background: #ffcdd2;
+  color: #c62828;
+}
+
+.btn-warning {
+  background: #ff9800;
+  color: white;
+}
+
+.btn-warning:hover {
+  background: #f57c00;
+}
+
+.tool-list-item.status-finished {
+  border-left-color: #f44336;
+  opacity: 0.7;
+  background: #fff5f5;
+}
+
+/* Легенда в выборе фрез */
+.select-legend {
+  font-size: 0.8em;
+  color: #999;
+  margin-top: 5px;
+}
+
+/* ============================================
+   ПРОГНОЗ И ЗАКУПКИ
+   ============================================ */
+
+.purchase-item {
+  border-left: 4px solid #e0e0e0;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 15px;
+  transition: all 0.3s;
+}
+
+.purchase-item:hover {
+  transform: translateX(5px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+.purchase-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.purchase-priority {
+  font-weight: bold;
+  font-size: 1.1em;
+}
+
+.purchase-type {
+  font-size: 1.2em;
+  font-weight: bold;
+  color: #333;
+}
+
+.purchase-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.purchase-stat {
+  font-size: 0.95em;
+  color: #555;
+}
+
+.purchase-reason {
+  grid-column: 1 / -1;
+  font-size: 0.9em;
+  color: #666;
+  font-style: italic;
+  padding-top: 5px;
+  border-top: 1px dashed #ddd;
+}
+
+.purchase-actions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding-top: 10px;
+}
+
+.purchase-article {
+  font-size: 0.85em;
+  color: #999;
+}
+
+/* Таблица прогноза */
+.forecast-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.forecast-table th {
+  background: #f5f5f5;
+  padding: 12px 10px;
+  text-align: left;
+  font-weight: bold;
+  color: #555;
+  border-bottom: 2px solid #ddd;
+}
+
+.forecast-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.forecast-table tr:hover {
+  background: #f9f9f9;
+}
+
+.forecast-table tr.row-low {
+  background: #fff8e1;
+}
+
+.forecast-table tr.row-empty {
+  background: #ffebee;
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+  .purchase-details {
+    grid-template-columns: 1fr;
+  }
+
+  .forecast-table {
+    font-size: 0.85em;
+  }
+
+  .forecast-table th:nth-child(4),
+  .forecast-table td:nth-child(4) {
+    display: none;
+  }
+}

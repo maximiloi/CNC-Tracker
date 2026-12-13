@@ -33,10 +33,10 @@ document.querySelectorAll('.tab').forEach((tab) => {
     tab.classList.add('active');
     document.getElementById(tab.dataset.tab).classList.add('active');
 
-    // Загружаем данные при переключении
     if (tab.dataset.tab === 'dashboard') loadReport();
     if (tab.dataset.tab === 'tools') loadAllTools();
     if (tab.dataset.tab === 'warehouse') loadWarehouse();
+    if (tab.dataset.tab === 'purchases') loadForecast();
     if (tab.dataset.tab === 'settings') loadLimits();
   });
 });
@@ -281,16 +281,35 @@ async function loadAllTools() {
     item.className = `tool-list-item status-${tool.status_color}`;
 
     const startDate = new Date(tool.start_date).toLocaleDateString('ru-RU');
-    const statusBadge =
-      tool.status === 'active'
-        ? '<span class="badge badge-active">Активна</span>'
-        : '<span class="badge badge-retired">Списана</span>';
 
+    // Бейдж статуса
+    let statusBadge = '';
+    if (tool.status === 'active') {
+      statusBadge = '<span class="badge badge-active">Активна</span>';
+    } else if (tool.status === 'finished') {
+      statusBadge = '<span class="badge badge-finished">Закончилась</span>';
+    } else {
+      statusBadge = '<span class="badge badge-retired">Списана</span>';
+    }
+
+    // Бейдж источника
     const sourceBadge = tool.warehouse_item_id
       ? '<span class="badge badge-warehouse">📦 Со склада</span>'
       : '<span class="badge badge-manual">✏️ Вручную</span>';
 
     const typeName = TOOL_TYPE_NAMES[tool.tool_type] || tool.tool_type;
+
+    // Действия только для активных фрез
+    let actionsHtml = '';
+    if (tool.status === 'active') {
+      actionsHtml = `
+        <div class="tool-list-actions">
+          <button class="btn btn-small" onclick="resetTool(${tool.id})">🔄 Сброс</button>
+          <button class="btn btn-small btn-warning" onclick="finishTool(${tool.id})">⚠️ Закончилась</button>
+          <button class="btn btn-small btn-danger" onclick="retireTool(${tool.id})">📦 Списать</button>
+        </div>
+      `;
+    }
 
     item.innerHTML = `
       <div class="tool-list-info">
@@ -301,20 +320,27 @@ async function loadAllTools() {
         </div>
         ${tool.notes ? `<div class="tool-list-notes">📝 ${tool.notes}</div>` : ''}
       </div>
-      ${
-        tool.status === 'active'
-          ? `
-        <div class="tool-list-actions">
-          <button class="btn btn-small" onclick="resetTool(${tool.id})">🔄 Сброс</button>
-          <button class="btn btn-small btn-danger" onclick="retireTool(${tool.id})">📦 Списать</button>
-        </div>
-      `
-          : ''
-      }
+      ${actionsHtml}
     `;
 
     container.appendChild(item);
   });
+}
+
+// Пометить фрезу как "закончилась"
+async function finishTool(id) {
+  const reason = prompt('Комментарий (опционально):', 'Полный износ');
+  if (reason === null) return;
+
+  await fetch(`/api/tools/${id}/finish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+
+  alert('Фреза помечена как "закончилась". Не забудьте взять новую со склада!');
+  loadAllTools();
+  loadReport();
 }
 
 // Сброс пробега
@@ -347,7 +373,17 @@ async function retireTool(id) {
 
 async function loadActiveTools() {
   const response = await fetch('/api/tools/active');
-  activeToolsCache = await response.json();
+  const tools = await response.json();
+
+  // Получаем лимиты для отображения в выборе
+  const limitsResponse = await fetch('/api/limits');
+  const limits = await limitsResponse.json();
+
+  activeToolsCache = tools.map((tool) => ({
+    ...tool,
+    limit: limits[tool.tool_type] || 500,
+  }));
+
   return activeToolsCache;
 }
 
@@ -404,19 +440,29 @@ function showAnalysisResult(result, runsCount) {
     const item = document.createElement('div');
     item.className = 'toolpath-item';
 
-    // Автоподбор фрезы по типу из имени файла
     const detected = detectToolType(toolId, data.name, result.filename);
     const suggestedTool = activeToolsCache.find(
       (t) => t.tool_type === detected.toolType,
     );
 
-    // Список опций
+    // Собираем опции с индикацией состояния
     const options = activeToolsCache
       .map((tool) => {
         const selected =
           suggestedTool && suggestedTool.id === tool.id ? 'selected' : '';
         const typeName = TOOL_TYPE_NAMES[tool.tool_type] || tool.tool_type;
-        return `<option value="${tool.id}" ${selected}>${tool.label} (${typeName}, пробег: ${tool.total_meters.toFixed(0)}м)</option>`;
+
+        // Определяем лимит для этой фрезы (берем из настроек через кэш или дефолт)
+        const limit = tool.limit || 500;
+        const percent = (tool.total_meters / limit) * 100;
+
+        let statusMark = '🟢';
+        if (percent >= 100) statusMark = '🔴';
+        else if (percent >= 80) statusMark = '🟡';
+
+        return `<option value="${tool.id}" ${selected}>
+        ${statusMark} ${tool.label} (${typeName}, ${tool.total_meters.toFixed(0)}/${limit}м = ${percent.toFixed(0)}%)
+      </option>`;
       })
       .join('');
 
@@ -425,11 +471,14 @@ function showAnalysisResult(result, runsCount) {
       <p>📏 Длина траектории: <strong>${data.meters.toFixed(2)} м</strong></p>
       <div class="toolpath-info">
         <div class="form-group" style="margin-bottom: 0;">
-          <label>Выберите фрезу из базы:</label>
+          <label>Выберите фрезу из "Моих фрез":</label>
           <select id="tool-select-${toolId}" class="tool-select">
             <option value="">— Не использовать эту траекторию —</option>
             ${options}
           </select>
+          <div class="select-legend">
+            🟢 Норма | 🟡 Скоро замена | 🔴 Требуется замена
+          </div>
         </div>
       </div>
     `;
@@ -439,7 +488,6 @@ function showAnalysisResult(result, runsCount) {
 
   document.getElementById('analysis-result').style.display = 'block';
 
-  // Обработчик подтверждения
   document.getElementById('confirm-account').onclick = async () => {
     const selections = [];
 
@@ -773,6 +821,147 @@ document.getElementById('limits-form').addEventListener('submit', async (e) => {
 
   alert('✅ Лимиты сохранены!');
 });
+
+// ============================================
+// ПРОГНОЗ И ЗАКУПКИ
+// ============================================
+
+async function loadForecast() {
+  const response = await fetch('/api/forecast');
+  const data = await response.json();
+
+  renderPurchaseRecommendations(data.purchaseRecommendations);
+  renderForecastList(data.forecast);
+}
+
+function renderPurchaseRecommendations(recommendations) {
+  const container = document.getElementById('purchase-recommendations');
+
+  if (recommendations.length === 0) {
+    container.innerHTML =
+      '<p style="text-align: center; color: #4caf50; padding: 20px;">✅ Всё в порядке! Закупки не требуются.</p>';
+    return;
+  }
+
+  const priorityConfig = {
+    critical: { icon: '🚨', label: 'СРОЧНО', color: '#f44336', bg: '#ffebee' },
+    urgent: { icon: '⚠️', label: 'ВАЖНО', color: '#ff9800', bg: '#fff8e1' },
+    soon: { icon: '📅', label: 'СКОРО', color: '#2196f3', bg: '#e3f2fd' },
+  };
+
+  let html = '';
+
+  recommendations.forEach((rec) => {
+    const config = priorityConfig[rec.priority];
+
+    // Ссылка на магазин если есть
+    const linkHtml = rec.url
+      ? `<a href="${rec.url}" target="_blank" class="btn btn-small btn-primary">🛒 Заказать</a>`
+      : '<span style="color: #999; font-size: 0.85em;">Нет ссылки</span>';
+
+    html += `
+      <div class="purchase-item" style="border-left-color: ${config.color}; background: ${config.bg};">
+        <div class="purchase-header">
+          <span class="purchase-priority" style="color: ${config.color};">
+            ${config.icon} ${config.label}
+          </span>
+          <span class="purchase-type">${rec.typeName}</span>
+        </div>
+        <div class="purchase-details">
+          <div class="purchase-stat">📦 На складе: <strong>${rec.warehouseQty}</strong> (мин: ${rec.minStock})</div>
+          <div class="purchase-stat">🔧 В работе: <strong>${rec.activeCount}</strong> фрез</div>
+          ${
+            rec.nearestFinish
+              ? `<div class="purchase-stat">📅 Ближайшая закончится: <strong>${rec.nearestFinish.daysLeft !== null ? 'через ' + rec.nearestFinish.daysLeft + ' дн.' : 'уже закончилась'}</strong></div>`
+              : ''
+          }
+          <div class="purchase-reason">💡 ${rec.reason}</div>
+        </div>
+        <div class="purchase-actions">
+          ${linkHtml}
+          ${rec.article ? `<span class="purchase-article">Артикул: ${rec.article}</span>` : ''}
+        </div>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+}
+
+function renderForecastList(forecast) {
+  const container = document.getElementById('forecast-list');
+
+  if (forecast.length === 0) {
+    container.innerHTML =
+      '<p style="text-align: center; color: #999;">Нет активных фрез</p>';
+    return;
+  }
+
+  // Сортируем по дням до окончания
+  const sorted = [...forecast].sort((a, b) => {
+    if (a.daysLeft === null) return 1;
+    if (b.daysLeft === null) return -1;
+    return a.daysLeft - b.daysLeft;
+  });
+
+  let html = `
+    <table class="forecast-table">
+      <thead>
+        <tr>
+          <th>Фреза</th>
+          <th>Тип</th>
+          <th>Пробег</th>
+          <th>Расход/день</th>
+          <th>Осталось</th>
+          <th>Закончится</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  sorted.forEach((item) => {
+    const typeName = TOOL_TYPE_NAMES[item.toolType] || item.toolType;
+    const rowClass =
+      item.status === 'critical'
+        ? 'row-empty'
+        : item.status === 'warning'
+          ? 'row-low'
+          : '';
+
+    let daysLeftText = '—';
+    let finishDateText = '—';
+
+    if (item.daysLeft !== null) {
+      if (item.daysLeft === 0) {
+        daysLeftText =
+          '<span style="color: #f44336; font-weight: bold;">Закончилась!</span>';
+        finishDateText = 'Сегодня';
+      } else if (item.daysLeft <= 3) {
+        daysLeftText = `<span style="color: #ff9800; font-weight: bold;">${item.daysLeft} дн.</span>`;
+        finishDateText = new Date(item.finishDate).toLocaleDateString('ru-RU');
+      } else {
+        daysLeftText = `${item.daysLeft} дн.`;
+        finishDateText = new Date(item.finishDate).toLocaleDateString('ru-RU');
+      }
+    } else {
+      daysLeftText = '<span style="color: #999;">Нет данных</span>';
+    }
+
+    html += `
+      <tr class="${rowClass}">
+        <td><strong>${item.label}</strong></td>
+        <td><span class="type-badge">${typeName}</span></td>
+        <td>${item.currentMeters.toFixed(1)} / ${item.limit}м</td>
+        <td>${item.metersPerDay > 0 ? item.metersPerDay.toFixed(1) + ' м/день' : '—'}</td>
+        <td>${daysLeftText}</td>
+        <td>${finishDateText}</td>
+      </tr>
+    `;
+  });
+
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
 
 // ============================================
 // ИНИЦИАЛИЗАЦИЯ
