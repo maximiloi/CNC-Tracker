@@ -421,25 +421,57 @@ function showAnalysisResult(result, runsCount) {
   container.innerHTML = '';
 
   const toolpaths = result.toolpaths;
+  const toolpathCount = Object.keys(toolpaths).length;
 
-  if (Object.keys(toolpaths).length === 0) {
-    container.innerHTML =
-      '<p style="color: #f44336;">Траектории не найдены в файле!</p>';
+  // Проверяем, есть ли траектории
+  if (toolpathCount === 0) {
+    container.innerHTML = `
+      <div class="info-box info-red">
+        ❌ В файле не найдено траекторий. Проверьте, что файл содержит G-код.
+      </div>
+    `;
     document.getElementById('analysis-result').style.display = 'block';
     return;
   }
 
+  // Проверяем, есть ли активные фрезы
   if (activeToolsCache.length === 0) {
-    container.innerHTML =
-      '<p style="color: #f44336;">⚠️ Нет активных фрез! Сначала добавьте фрезу во вкладке "Мои фрезы".</p>';
+    container.innerHTML = `
+      <div class="info-box info-red">
+        ❌ <strong>Нет активных фрез!</strong><br>
+        Сначала добавьте фрезу во вкладке "🔧 Мои фрезы" 
+        (можно взять со склада или ввести вручную).
+      </div>
+    `;
     document.getElementById('analysis-result').style.display = 'block';
     return;
   }
 
+  // Информация о файле
+  const fileInfo = document.createElement('div');
+  fileInfo.className = 'file-info-box';
+  fileInfo.innerHTML = `
+    <div class="file-info-item">
+      📄 <strong>Файл:</strong> ${result.filename}
+    </div>
+    <div class="file-info-item">
+      🔁 <strong>Запусков:</strong> ${runsCount}
+    </div>
+    <div class="file-info-item">
+      🛠️ <strong>Траекторий найдено:</strong> ${toolpathCount}
+    </div>
+  `;
+  container.appendChild(fileInfo);
+
+  // Для каждой траектории создаем блок выбора фрезы
+  let toolpathIndex = 0;
   for (const [toolId, data] of Object.entries(toolpaths)) {
+    toolpathIndex++;
+
     const item = document.createElement('div');
     item.className = 'toolpath-item';
 
+    // Автоподбор фрезы по типу из имени файла
     const detected = detectToolType(toolId, data.name, result.filename);
     const suggestedTool = activeToolsCache.find(
       (t) => t.tool_type === detected.toolType,
@@ -452,42 +484,78 @@ function showAnalysisResult(result, runsCount) {
           suggestedTool && suggestedTool.id === tool.id ? 'selected' : '';
         const typeName = TOOL_TYPE_NAMES[tool.tool_type] || tool.tool_type;
 
-        // Определяем лимит для этой фрезы (берем из настроек через кэш или дефолт)
         const limit = tool.limit || 500;
         const percent = (tool.total_meters / limit) * 100;
 
         let statusMark = '🟢';
-        if (percent >= 100) statusMark = '🔴';
-        else if (percent >= 80) statusMark = '🟡';
+        let statusText = 'норма';
+        if (percent >= 100) {
+          statusMark = '🔴';
+          statusText = 'ТРЕБУЕТ ЗАМЕНЫ';
+        } else if (percent >= 80) {
+          statusMark = '🟡';
+          statusText = 'скоро замена';
+        }
 
         return `<option value="${tool.id}" ${selected}>
-        ${statusMark} ${tool.label} (${typeName}, ${tool.total_meters.toFixed(0)}/${limit}м = ${percent.toFixed(0)}%)
+        ${statusMark} ${tool.label} — ${typeName} — ${tool.total_meters.toFixed(0)}/${limit}м (${percent.toFixed(0)}%, ${statusText})
       </option>`;
       })
       .join('');
 
     item.innerHTML = `
-      <h3>${toolId}: ${data.name}</h3>
-      <p>📏 Длина траектории: <strong>${data.meters.toFixed(2)} м</strong></p>
-      <div class="toolpath-info">
-        <div class="form-group" style="margin-bottom: 0;">
-          <label>Выберите фрезу из "Моих фрез":</label>
-          <select id="tool-select-${toolId}" class="tool-select">
-            <option value="">— Не использовать эту траекторию —</option>
-            ${options}
-          </select>
-          <div class="select-legend">
-            🟢 Норма | 🟡 Скоро замена | 🔴 Требуется замена
-          </div>
+      <div class="toolpath-header">
+        <span class="toolpath-badge">Траектория ${toolpathIndex}</span>
+        <span class="toolpath-id">${toolId}</span>
+      </div>
+      
+      <div class="toolpath-details">
+        <div class="toolpath-detail">
+          <span class="detail-label">Название:</span>
+          <span class="detail-value">${data.name}</span>
+        </div>
+        <div class="toolpath-detail">
+          <span class="detail-label">📏 Длина траектории:</span>
+          <span class="detail-value"><strong>${data.meters.toFixed(2)} м</strong></span>
+        </div>
+        <div class="toolpath-detail">
+          <span class="detail-label">➕ Будет добавлено:</span>
+          <span class="detail-value"><strong>${(data.meters * runsCount).toFixed(2)} м</strong> (${data.meters.toFixed(2)}м × ${runsCount} запусков)</span>
         </div>
       </div>
+      
+      <div class="form-group" style="margin-top: 15px; margin-bottom: 0;">
+        <label>🔧 Какая фреза использовалась:</label>
+        <select id="tool-select-${toolId}" class="tool-select">
+          <option value="">— Не учитывать эту траекторию —</option>
+          ${options}
+        </select>
+      </div>
+      
+      ${
+        suggestedTool
+          ? `
+        <div class="auto-suggestion">
+          💡 Автоматически выбрана фреза "${suggestedTool.label}" на основе имени файла. 
+          Измените при необходимости.
+        </div>
+      `
+          : ''
+      }
     `;
 
     container.appendChild(item);
   }
 
+  // Показываем блок
   document.getElementById('analysis-result').style.display = 'block';
 
+  // Прокручиваем к блоку
+  document
+    .getElementById('analysis-result')
+    .scrollIntoView({ behavior: 'smooth' });
+
+  // Обработчик подтверждения
   document.getElementById('confirm-account').onclick = async () => {
     const selections = [];
 
@@ -504,7 +572,7 @@ function showAnalysisResult(result, runsCount) {
     }
 
     if (selections.length === 0) {
-      alert('Выберите хотя бы одну фрезу!');
+      alert('⚠️ Выберите хотя бы одну фрезу!');
       return;
     }
 
@@ -532,12 +600,23 @@ function showAnalysisResult(result, runsCount) {
 
       alert(message);
 
-      document.getElementById('upload-form').reset();
-      document.getElementById('runs-count').value = '1';
-      document.getElementById('analysis-result').style.display = 'none';
+      resetUploadForm();
       document.querySelector('[data-tab="dashboard"]').click();
     }
   };
+
+  // Обработчик отмены
+  document.getElementById('cancel-analysis').onclick = () => {
+    resetUploadForm();
+  };
+}
+
+// Сброс формы загрузки
+function resetUploadForm() {
+  document.getElementById('upload-form').reset();
+  document.getElementById('runs-count').value = '1';
+  document.getElementById('analysis-result').style.display = 'none';
+  document.getElementById('toolpaths-list').innerHTML = '';
 }
 
 // Автоопределение типа фрезы из имени файла

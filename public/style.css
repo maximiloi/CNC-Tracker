@@ -861,3 +861,217 @@ header h1 {
     display: none;
   }
 }
+
+/* ============================================
+   ПОШАГОВАЯ ИНСТРУКЦИЯ
+   ============================================ */
+
+.steps-guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  background: white;
+  border-radius: 15px;
+  margin-bottom: 20px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  flex-wrap: wrap;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px;
+  background: #f5f5f5;
+  border-radius: 10px;
+}
+
+.step-number {
+  width: 30px;
+  height: 30px;
+  background: #667eea;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.step-arrow {
+  font-size: 1.5em;
+  color: #999;
+}
+
+@media (max-width: 768px) {
+  .steps-guide {
+    flex-direction: column;
+  }
+
+  .step-arrow {
+    transform: rotate(90deg);
+  }
+}
+
+/* ============================================
+   ИНФОРМАЦИОННЫЕ БЛОКИ
+   ============================================ */
+
+.info-box {
+  padding: 15px 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.info-blue {
+  background: #e3f2fd;
+  border-left: 4px solid #2196f3;
+  color: #1565c0;
+}
+
+.info-red {
+  background: #ffebee;
+  border-left: 4px solid #f44336;
+  color: #c62828;
+}
+
+.info-green {
+  background: #e8f5e9;
+  border-left: 4px solid #4caf50;
+  color: #2e7d32;
+}
+
+/* Информация о файле */
+.file-info-box {
+  display: flex;
+  gap: 30px;
+  padding: 15px 20px;
+  background: #f5f5f5;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.file-info-item {
+  color: #555;
+}
+
+/* ============================================
+   КАРТОЧКИ ТРАЕКТОРИЙ
+   ============================================ */
+
+.toolpath-item {
+  border: 2px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+  background: #fafafa;
+  transition: all 0.3s;
+}
+
+.toolpath-item:hover {
+  border-color: #667eea;
+  box-shadow: 0 3px 10px rgba(102, 126, 234, 0.1);
+}
+
+.toolpath-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.toolpath-badge {
+  background: #667eea;
+  color: white;
+  padding: 5px 15px;
+  border-radius: 15px;
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.toolpath-id {
+  color: #999;
+  font-size: 0.9em;
+  font-family: monospace;
+}
+
+.toolpath-details {
+  display: grid;
+  gap: 8px;
+  padding: 15px;
+  background: white;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+.toolpath-detail {
+  display: flex;
+  gap: 10px;
+  font-size: 0.95em;
+}
+
+.detail-label {
+  color: #666;
+  min-width: 150px;
+}
+
+.detail-value {
+  color: #333;
+}
+
+.auto-suggestion {
+  margin-top: 10px;
+  padding: 10px 15px;
+  background: #fff8e1;
+  border-left: 3px solid #ffc107;
+  border-radius: 5px;
+  font-size: 0.85em;
+  color: #795548;
+}
+
+/* Кнопки действий */
+.analysis-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 2px dashed #e0e0e0;
+}
+
+.btn-secondary {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.btn-secondary:hover {
+  background: #e0e0e0;
+}
+
+/* ============================================
+   СЕЛЕКТ ФРЕЗЫ
+   ============================================ */
+
+.tool-select {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #667eea;
+  border-radius: 8px;
+  font-size: 1em;
+  background: white;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.tool-select:focus {
+  outline: none;
+  border-color: #5568d3;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}
+
+.tool-select option {
+  padding: 8px;
+}

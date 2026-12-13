@@ -102,25 +102,69 @@
 
     <!-- ==================== УЧЕТ ЗАПУСКОВ ==================== -->
     <div id="upload" class="tab-content">
+      <!-- Пошаговая инструкция -->
+      <div class="steps-guide">
+        <div class="step">
+          <span class="step-number">1</span>
+          <span>Выберите .tap файл</span>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step">
+          <span class="step-number">2</span>
+          <span>Укажите количество запусков</span>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step">
+          <span class="step-number">3</span>
+          <span>Выберите фрезу для каждой траектории</span>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step">
+          <span class="step-number">4</span>
+          <span>Подтвердите учет</span>
+        </div>
+      </div>
+
+      <!-- Шаг 1: Загрузка файла -->
       <div class="card">
-        <h2>📤 Загрузить .tap файл</h2>
+        <h2>📤 Шаг 1: Загрузить .tap файл</h2>
         <form id="upload-form">
-          <div class="form-group">
-            <label>Выберите файл (.tap): *</label>
-            <input type="file" id="tap-file" accept=".tap" required>
+          <div class="form-row">
+            <div class="form-group" style="flex: 2;">
+              <label>Выберите файл (.tap): *</label>
+              <input type="file" id="tap-file" accept=".tap" required>
+            </div>
+            <div class="form-group">
+              <label>Сколько раз запускали: *</label>
+              <input type="number" id="runs-count" value="1" min="1" required>
+            </div>
           </div>
-          <div class="form-group">
-            <label>Количество запусков: *</label>
-            <input type="number" id="runs-count" value="1" min="1" required>
-          </div>
-          <button type="submit" class="btn btn-primary">🔍 Загрузить и проанализировать</button>
+          <button type="submit" class="btn btn-primary">
+            🔍 Проанализировать файл
+          </button>
         </form>
       </div>
 
+      <!-- Шаг 2: Результат анализа (появляется после загрузки) -->
       <div id="analysis-result" class="card" style="display: none;">
-        <h2>🔍 Результат анализа</h2>
+        <h2>🔍 Шаг 2: Выберите фрезу для каждой траектории</h2>
+
+        <div class="info-box info-blue">
+          💡 В файле найдены траектории. Для каждой выберите фрезу,
+          которая использовалась при резке. Фрезы с высоким износом
+          помечены цветными индикаторами.
+        </div>
+
         <div id="toolpaths-list"></div>
-        <button id="confirm-account" class="btn btn-success">✅ Подтвердить учет</button>
+
+        <div class="analysis-actions">
+          <button id="confirm-account" class="btn btn-success">
+            ✅ Подтвердить учет
+          </button>
+          <button id="cancel-analysis" class="btn btn-secondary">
+            ❌ Отмена
+          </button>
+        </div>
       </div>
     </div>
 
