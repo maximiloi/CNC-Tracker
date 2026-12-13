@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNC Tracker — Учет износа фрез</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <h1>🔧 CNC Tracker</h1>
+      <p class="subtitle">Учет износа фрез ЧПУ</p>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="dashboard">📊 Дашборд</button>
+      <button class="tab" data-tab="tools">🔧 Мои фрезы</button>
+      <button class="tab" data-tab="upload">📤 Учет запусков</button>
+      <button class="tab" data-tab="warehouse">📦 Склад</button>
+      <button class="tab" data-tab="settings">⚙️ Настройки</button>
+    </nav>
+
+    <!-- ==================== ДАШБОРД ==================== -->
+    <div id="dashboard" class="tab-content active">
+      <div class="card">
+        <h2>📈 Состояние активных фрез</h2>
+        <div id="tools-report" class="tools-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== МОИ ФРЕЗЫ ==================== -->
+    <div id="tools" class="tab-content">
+      <div class="card">
+        <h2>➕ Добавить новую фрезу</h2>
+
+        <!-- Переключатель источника -->
+        <div class="source-selector">
+          <label class="source-option">
+            <input type="radio" name="tool-source" value="warehouse" checked>
+            <span>📦 Взять со склада</span>
+          </label>
+          <label class="source-option">
+            <input type="radio" name="tool-source" value="manual">
+            <span>✏️ Ввести вручную</span>
+          </label>
+        </div>
+
+        <form id="add-tool-form" class="add-tool-form">
+          <!-- Выбор со склада -->
+          <div id="warehouse-select-block" class="form-group">
+            <label>Выберите фрезу со склада: *</label>
+            <select id="tool-from-warehouse" required>
+              <option value="">— Загрузка склада... —</option>
+            </select>
+            <div id="warehouse-hint" class="field-hint"></div>
+          </div>
+
+          <!-- Ручной ввод (скрыт по умолчанию) -->
+          <div id="manual-type-block" class="form-group" style="display: none;">
+            <label>Тип фрезы: *</label>
+            <select id="tool-type">
+              <option value="2mm_up">2мм стружка вверх</option>
+              <option value="2mm_down">2мм стружка вниз</option>
+              <option value="3mm_up">3мм стружка вверх</option>
+              <option value="3mm_down">3мм стружка вниз</option>
+              <option value="4mm_up">4мм стружка вверх</option>
+              <option value="4mm_down">4мм стружка вниз</option>
+              <option value="4mm_comp">4мм компрессия</option>
+              <option value="135V">V-фреза 135°</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Название/метка: *</label>
+              <input type="text" id="tool-label" placeholder="Напр: Фреза 4мм вверх №1" required>
+            </div>
+            <div class="form-group">
+              <label>Дата установки: *</label>
+              <input type="date" id="tool-date" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Заметка (опционально):</label>
+            <input type="text" id="tool-notes" placeholder="Напр: Для акрила, новая">
+          </div>
+
+          <button type="submit" class="btn btn-primary">➕ Добавить фрезу в работу</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>📋 Все фрезы</h2>
+        <div id="all-tools-list"></div>
+      </div>
+    </div>
+
+    <!-- ==================== УЧЕТ ЗАПУСКОВ ==================== -->
+    <div id="upload" class="tab-content">
+      <div class="card">
+        <h2>📤 Загрузить .tap файл</h2>
+        <form id="upload-form">
+          <div class="form-group">
+            <label>Выберите файл (.tap): *</label>
+            <input type="file" id="tap-file" accept=".tap" required>
+          </div>
+          <div class="form-group">
+            <label>Количество запусков: *</label>
+            <input type="number" id="runs-count" value="1" min="1" required>
+          </div>
+          <button type="submit" class="btn btn-primary">🔍 Загрузить и проанализировать</button>
+        </form>
+      </div>
+
+      <div id="analysis-result" class="card" style="display: none;">
+        <h2>🔍 Результат анализа</h2>
+        <div id="toolpaths-list"></div>
+        <button id="confirm-account" class="btn btn-success">✅ Подтвердить учет</button>
+      </div>
+    </div>
+
+    <!-- ==================== СКЛАД ==================== -->
+    <div id="warehouse" class="tab-content">
+      <div id="low-stock-alert" class="alert alert-warning" style="display: none;">
+        ⚠️ <strong>Заканчиваются фрезы на складе!</strong>
+        <div id="low-stock-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>➕ Добавить позицию на склад</h2>
+        <form id="add-warehouse-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Полное название: *</label>
+              <input type="text" id="wh-name" placeholder="Напр: Фреза концевая 4мм стружка вверх" required>
+            </div>
+            <div class="form-group">
+              <label>Артикул:</label>
+              <input type="text" id="wh-article" placeholder="Напр: FR-4UP-001">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Тип/геометрия: *</label>
+              <select id="wh-type" required>
+                <option value="2mm_up">2мм стружка вверх</option>
+                <option value="2mm_down">2мм стружка вниз</option>
+                <option value="3mm_up">3мм стружка вверх</option>
+                <option value="3mm_down">3мм стружка вниз</option>
+                <option value="4mm_up">4мм стружка вверх</option>
+                <option value="4mm_down">4мм стружка вниз</option>
+                <option value="4mm_comp">4мм компрессия</option>
+                <option value="135V">V-фреза 135°</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Количество:</label>
+              <input type="number" id="wh-quantity" value="0" min="0" required>
+            </div>
+            <div class="form-group">
+              <label>Мин. остаток:</label>
+              <input type="number" id="wh-min-stock" value="2" min="0" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ссылка на магазин:</label>
+              <input type="url" id="wh-url" placeholder="https://...">
+            </div>
+            <div class="form-group">
+              <label>Цена (₽):</label>
+              <input type="number" id="wh-price" value="0" min="0" step="0.01">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Заметка:</label>
+            <input type="text" id="wh-notes" placeholder="Напр: Поставщик ООО Фреза, доставка 3 дня">
+          </div>
+          <button type="submit" class="btn btn-primary">➕ Добавить на склад</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>📋 Остатки на складе</h2>
+        <div class="warehouse-filters">
+          <select id="warehouse-filter">
+            <option value="all">Все позиции</option>
+            <option value="low">⚠️ Мало на складе</option>
+            <option value="2mm_up">2мм стружка вверх</option>
+            <option value="2mm_down">2мм стружка вниз</option>
+            <option value="3mm_up">3мм стружка вверх</option>
+            <option value="3mm_down">3мм стружка вниз</option>
+            <option value="4mm_up">4мм стружка вверх</option>
+            <option value="4mm_down">4мм стружка вниз</option>
+            <option value="4mm_comp">4мм компрессия</option>
+            <option value="135V">V-фреза 135°</option>
+          </select>
+        </div>
+        <div id="warehouse-list" class="warehouse-table-container"></div>
+      </div>
+    </div>
+
+    <!-- ==================== НАСТРОЙКИ ==================== -->
+    <div id="settings" class="tab-content">
+      <div class="card">
+        <h2>⚙️ Лимиты износа по типам фрез (метры)</h2>
+        <p style="color: #666; margin-bottom: 20px;">
+          Когда пробег фрезы достигнет лимита — появится предупреждение о замене.
+        </p>
+        <form id="limits-form">
+          <div id="limits-inputs"></div>
+          <button type="submit" class="btn btn-primary">💾 Сохранить лимиты</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
